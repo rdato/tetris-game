@@ -1,8 +1,11 @@
 """
 俄罗斯方块游戏 - Windows 桌面版
 使用 Python + PyQt6 开发
-完整版：Hold功能、3预览、视觉美化、音效支持
-增强版：粒子背景、3D方块、发光效果、动态动画
+Retro-Futurism 版：赛博朋克/霓虹街机风格
+- CRT扫描线效果
+- 霓虹发光特效
+- 故障动画效果
+- 像素风格字体
 """
 
 import sys
@@ -13,8 +16,27 @@ from PyQt6.QtWidgets import (QMainWindow, QFrame, QLabel, QApplication,
                               QVBoxLayout, QWidget, QHBoxLayout, QGraphicsDropShadowEffect)
 from PyQt6.QtCore import Qt, QTimer, QRect, QUrl, QPointF, QRectF
 from PyQt6.QtGui import (QPainter, QColor, QFont, QLinearGradient, QPen,
-                          QRadialGradient, QPainterPath, QBrush)
+                          QRadialGradient, QPainterPath, QBrush, QConicalGradient)
 from PyQt6.QtMultimedia import QSoundEffect
+
+
+# ============================================
+# RETRO-FUTURISM 设计系统 - 颜色配置（柔和护眼版）
+# ============================================
+# 柔和霓虹色彩 - 大幅降低亮度，护眼
+NEON_CYAN = QColor(40, 120, 140)      # 柔和青色
+NEON_PINK = QColor(120, 80, 120)      # 柔和粉色
+NEON_PURPLE = QColor(100, 80, 130)    # 柔和紫色
+NEON_BLUE = QColor(60, 100, 150)      # 柔和蓝色
+NEON_ORANGE = QColor(150, 100, 50)    # 柔和橙色
+NEON_GREEN = QColor(60, 130, 90)      # 柔和绿色
+NEON_RED = QColor(150, 70, 80)        # 柔和红色
+NEON_YELLOW = QColor(150, 140, 60)    # 柔和黄色
+
+# 背景色 - 深蓝黑色调，纯色无渐变
+DARK_BG = QColor(12, 15, 22)          # 深蓝灰背景
+DARKER_BG = QColor(8, 10, 15)         # 更深的背景
+GRID_COLOR = QColor(25, 30, 40)       # 网格线颜色
 
 
 # 资源路径处理（支持打包后的路径）
@@ -80,54 +102,56 @@ SHAPES = [
     ]
 ]
 
-# 方块颜色配置
+# 柔和方块颜色配置 - 降低亮度
 SHAPE_COLOR_SCHEMES = [
-    {'main': QColor(0, 240, 240), 'light': QColor(100, 255, 255), 'dark': QColor(0, 180, 180)},  # I
-    {'main': QColor(30, 100, 255), 'light': QColor(100, 160, 255), 'dark': QColor(0, 60, 200)},  # J
-    {'main': QColor(255, 160, 0), 'light': QColor(255, 200, 80), 'dark': QColor(200, 120, 0)},   # L
-    {'main': QColor(255, 230, 0), 'light': QColor(255, 250, 100), 'dark': QColor(200, 180, 0)},  # O
-    {'main': QColor(0, 220, 80), 'light': QColor(100, 255, 150), 'dark': QColor(0, 160, 50)},    # S
-    {'main': QColor(180, 0, 255), 'light': QColor(220, 120, 255), 'dark': QColor(130, 0, 180)},  # T
-    {'main': QColor(255, 50, 50), 'light': QColor(255, 120, 120), 'dark': QColor(200, 0, 0)}     # Z
+    {'main': QColor(0, 180, 200), 'light': QColor(100, 200, 220), 'dark': QColor(0, 130, 150), 'glow': QColor(0, 180, 200, 100)},       # I
+    {'main': QColor(60, 120, 200), 'light': QColor(100, 150, 220), 'dark': QColor(30, 80, 150), 'glow': QColor(60, 120, 200, 100)},      # J
+    {'main': QColor(200, 130, 50), 'light': QColor(220, 160, 100), 'dark': QColor(150, 100, 30), 'glow': QColor(200, 130, 50, 100)},      # L
+    {'main': QColor(200, 180, 50), 'light': QColor(220, 200, 100), 'dark': QColor(150, 130, 30), 'glow': QColor(200, 180, 50, 100)},      # O
+    {'main': QColor(60, 180, 100), 'light': QColor(100, 200, 140), 'dark': QColor(30, 130, 70), 'glow': QColor(60, 180, 100, 100)},       # S
+    {'main': QColor(140, 80, 180), 'light': QColor(170, 120, 200), 'dark': QColor(100, 50, 130), 'glow': QColor(140, 80, 180, 100)},      # T
+    {'main': QColor(200, 70, 90), 'light': QColor(220, 110, 130), 'dark': QColor(150, 50, 70), 'glow': QColor(200, 70, 90, 100)}          # Z
 ]
 
 SHAPE_COLORS = [scheme['main'] for scheme in SHAPE_COLOR_SCHEMES]
 
-# 发光颜色（用于特效）
+# 发光颜色（用于特效）- 降低透明度
 GLOW_COLORS = [
-    QColor(0, 240, 240, 100),   # I - 青色
-    QColor(30, 100, 255, 100),  # J - 蓝色
-    QColor(255, 160, 0, 100),   # L - 橙色
-    QColor(255, 230, 0, 100),   # O - 黄色
-    QColor(0, 220, 80, 100),    # S - 绿色
-    QColor(180, 0, 255, 100),   # T - 紫色
-    QColor(255, 50, 50, 100),   # Z - 红色
+    QColor(0, 180, 200, 60),    # I - 青色
+    QColor(60, 120, 200, 60),   # J - 蓝色
+    QColor(200, 130, 50, 60),   # L - 橙色
+    QColor(200, 180, 50, 60),   # O - 黄色
+    QColor(60, 180, 100, 60),   # S - 绿色
+    QColor(140, 80, 180, 60),   # T - 紫色
+    QColor(200, 70, 90, 60),    # Z - 红色
 ]
 
 
 class Particle:
-    """粒子类 - 用于背景星空效果"""
+    """粒子类 - 霓虹星空效果"""
     def __init__(self, x, y, size, speed, color):
         self.x = x
         self.y = y
         self.size = size
         self.speed = speed
         self.color = color
-        self.alpha = random.randint(50, 200)
+        self.alpha = random.randint(100, 255)
         self.pulse = random.uniform(0, 2 * math.pi)
+        self.trail = []  # 拖尾效果
 
     def update(self):
         self.y += self.speed
-        self.pulse += 0.1
-        self.alpha = int(100 + 50 * math.sin(self.pulse))
+        self.pulse += 0.15
+        self.alpha = int(150 + 100 * math.sin(self.pulse))
         if self.y > 800:
             self.y = -10
             self.x = random.randint(0, 600)
+            self.trail = []
 
 
 class ParticleSystem:
-    """粒子系统 - 管理所有背景粒子"""
-    def __init__(self, width, height, count=50):
+    """粒子系统 - 霓虹星空背景"""
+    def __init__(self, width, height, count=40):
         self.width = width
         self.height = height
         self.particles = []
@@ -137,11 +161,11 @@ class ParticleSystem:
     def _create_particle(self, random_y=False):
         x = random.randint(0, self.width)
         y = random.randint(0, self.height) if random_y else -10
-        size = random.uniform(1, 3)
-        speed = random.uniform(0.2, 0.8)
-        # 使用方块颜色系
-        color_idx = random.randint(0, 6)
-        color = SHAPE_COLOR_SCHEMES[color_idx]['main']
+        size = random.uniform(1.5, 4)
+        speed = random.uniform(0.3, 1.0)
+        # 使用偏蓝霓虹颜色
+        neon_colors = [NEON_CYAN, NEON_BLUE, QColor(100, 150, 200), QColor(60, 120, 180)]
+        color = random.choice(neon_colors)
         self.particles.append(Particle(x, y, size, speed, color))
 
     def update(self):
@@ -150,11 +174,85 @@ class ParticleSystem:
 
     def draw(self, painter):
         for p in self.particles:
-            color = QColor(p.color)
-            color.setAlpha(p.alpha)
-            painter.setBrush(QBrush(color))
-            painter.setPen(Qt.PenStyle.NoPen)
+            # 绘制发光效果
+            for i in range(3, 0, -1):
+                glow_color = QColor(p.color)
+                glow_color.setAlpha(p.alpha // (i * 2))
+                painter.setBrush(QBrush(glow_color))
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.drawEllipse(QPointF(p.x, p.y), p.size + i * 2, p.size + i * 2)
+
+            # 绘制核心
+            core_color = QColor(p.color)
+            core_color.setAlpha(p.alpha)
+            painter.setBrush(QBrush(core_color))
             painter.drawEllipse(QPointF(p.x, p.y), p.size, p.size)
+
+
+class GlitchEffect:
+    """故障效果管理器 - 赛博朋克风格"""
+    def __init__(self):
+        self.glitch_active = False
+        self.glitch_timer = 0
+        self.glitch_offset_x = 0
+        self.glitch_offset_y = 0
+        self.color_shift = False
+
+    def trigger(self):
+        """触发故障效果"""
+        self.glitch_active = True
+        self.glitch_timer = random.randint(3, 8)
+        self.glitch_offset_x = random.randint(-5, 5)
+        self.glitch_offset_y = random.randint(-2, 2)
+        self.color_shift = random.random() > 0.5
+
+    def update(self):
+        """更新故障效果"""
+        if self.glitch_active:
+            self.glitch_timer -= 1
+            if self.glitch_timer <= 0:
+                self.glitch_active = False
+                self.glitch_offset_x = 0
+                self.glitch_offset_y = 0
+                self.color_shift = False
+            else:
+                # 随机偏移
+                if random.random() > 0.7:
+                    self.glitch_offset_x = random.randint(-8, 8)
+                    self.glitch_offset_y = random.randint(-3, 3)
+
+
+class ScanlineEffect:
+    """CRT扫描线效果 - 柔和版"""
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+        self.scanline_offset = 0
+        self.scanline_speed = 1  # 减慢速度
+
+    def update(self):
+        self.scanline_offset = (self.scanline_offset + self.scanline_speed) % 4
+
+    def draw(self, painter):
+        """绘制CRT扫描线效果 - 降低强度"""
+        # 水平扫描线 - 更淡
+        painter.setPen(QPen(QColor(0, 0, 0, 15), 1))
+        for y in range(0, self.height, 4):  # 间距加大
+            painter.drawLine(0, y, self.width, y)
+
+        # 移动的扫描线（亮线）- 更淡
+        scan_y = (self.scanline_offset * 30) % self.height
+        gradient = QLinearGradient(0, scan_y - 15, 0, scan_y + 15)
+        gradient.setColorAt(0, QColor(255, 255, 255, 0))
+        gradient.setColorAt(0.5, QColor(255, 255, 255, 8))  # 降低亮度
+        gradient.setColorAt(1, QColor(255, 255, 255, 0))
+        painter.fillRect(0, scan_y - 15, self.width, 30, gradient)
+
+        # 边缘暗角效果 - 更淡
+        vignette = QRadialGradient(self.width / 2, self.height / 2, max(self.width, self.height) * 0.8)
+        vignette.setColorAt(0.6, QColor(0, 0, 0, 0))
+        vignette.setColorAt(1, QColor(0, 0, 0, 50))  # 降低暗角强度
+        painter.fillRect(0, 0, self.width, self.height, vignette)
 
 
 # 7-Bag 随机系统
@@ -245,13 +343,13 @@ class Tetromino:
 
 
 class MiniPiecePreview(QFrame):
-    """小型方块预览组件 - 增强版"""
+    """小型方块预览组件 - 赛博朋克风格"""
     BLOCK_SIZE = 16
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.piece = None
-        self.setFixedSize(75, 55)
+        self.setFixedSize(80, 55)
 
     def set_piece(self, piece):
         self.piece = piece
@@ -262,15 +360,12 @@ class MiniPiecePreview(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # 渐变背景
-        gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, QColor(20, 20, 45))
-        gradient.setColorAt(1, QColor(15, 15, 35))
-        painter.fillRect(self.rect(), gradient)
+        # 纯色深蓝黑背景
+        painter.fillRect(self.rect(), DARKER_BG)
 
-        # 发光边框
-        painter.setPen(QPen(QColor(60, 60, 100), 2))
-        painter.drawRoundedRect(1, 1, self.width() - 3, self.height() - 3, 5, 5)
+        # 简单边框
+        painter.setPen(QPen(GRID_COLOR, 1))
+        painter.drawRoundedRect(1, 1, self.width() - 3, self.height() - 3, 6, 6)
 
         if self.piece is not None:
             shape = SHAPES[self.piece][0]
@@ -288,27 +383,20 @@ class MiniPiecePreview(QFrame):
                         y = offset_y + row_idx * self.BLOCK_SIZE + 1
                         size = self.BLOCK_SIZE - 2
 
-                        # 小方块的3D效果
-                        path = QPainterPath()
-                        path.addRoundedRect(QRectF(x, y, size, size), 2, 2)
-
-                        gradient = QLinearGradient(x, y, x, y + size)
-                        gradient.setColorAt(0, color_scheme['light'])
-                        gradient.setColorAt(1, color_scheme['main'])
-
-                        painter.fillPath(path, QBrush(gradient))
-                        painter.setPen(QPen(color_scheme['dark'], 1))
-                        painter.drawPath(path)
+                        # 简单方块
+                        painter.fillRect(x, y, size, size, color_scheme['main'])
+                        painter.setPen(QPen(color_scheme['light'], 1))
+                        painter.drawRect(x, y, size, size)
 
 
 class HoldPiecePreview(QFrame):
-    """Hold 方块预览 - 增强版"""
+    """Hold 方块预览 - 赛博朋克风格"""
     BLOCK_SIZE = 18
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self.piece_idx = None
-        self.can_hold = True  # 是否可以使用hold
+        self.can_hold = True
         self.setFixedSize(95, 75)
 
     def set_piece(self, piece_idx, can_hold=True):
@@ -321,23 +409,15 @@ class HoldPiecePreview(QFrame):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
-        # 渐变背景
-        gradient = QLinearGradient(0, 0, 0, self.height())
-        if self.can_hold:
-            gradient.setColorAt(0, QColor(30, 30, 60))
-            gradient.setColorAt(1, QColor(20, 20, 45))
-        else:
-            gradient.setColorAt(0, QColor(15, 15, 35))
-            gradient.setColorAt(1, QColor(10, 10, 25))
+        # 纯色深蓝黑背景
+        painter.fillRect(self.rect(), DARKER_BG)
 
-        painter.fillRect(self.rect(), gradient)
-
-        # 发光边框
+        # 简单边框
         if self.can_hold:
-            painter.setPen(QPen(QColor(80, 80, 140), 2))
+            painter.setPen(QPen(NEON_BLUE, 1))
         else:
-            painter.setPen(QPen(QColor(40, 40, 70), 2))
-        painter.drawRoundedRect(1, 1, self.width() - 3, self.height() - 3, 6, 6)
+            painter.setPen(QPen(GRID_COLOR, 1))
+        painter.drawRoundedRect(1, 1, self.width() - 3, self.height() - 3, 7, 7)
 
         if self.piece_idx is not None:
             # 如果不能hold，颜色变暗
@@ -363,22 +443,14 @@ class HoldPiecePreview(QFrame):
                         y = offset_y + row_idx * self.BLOCK_SIZE + 1
                         size = self.BLOCK_SIZE - 2
 
-                        # 3D效果
-                        path = QPainterPath()
-                        path.addRoundedRect(QRectF(x, y, size, size), 3, 3)
-
-                        block_gradient = QLinearGradient(x, y, x, y + size)
-                        block_gradient.setColorAt(0, color_scheme['light'])
-                        block_gradient.setColorAt(0.5, color_scheme['main'])
-                        block_gradient.setColorAt(1, color_scheme['dark'])
-
-                        painter.fillPath(path, QBrush(block_gradient))
-                        painter.setPen(QPen(color_scheme['dark'], 1))
-                        painter.drawPath(path)
+                        # 简单方块
+                        painter.fillRect(x, y, size, size, color_scheme['main'])
+                        painter.setPen(QPen(color_scheme['light'], 1))
+                        painter.drawRect(x, y, size, size)
 
 
 class Board(QFrame):
-    """游戏板"""
+    """游戏板 - 赛博朋克风格"""
     BOARD_WIDTH = 10
     BOARD_HEIGHT = 20
     BLOCK_SIZE = 30
@@ -396,11 +468,22 @@ class Board(QFrame):
         self.particle_system = ParticleSystem(
             self.BOARD_WIDTH * self.BLOCK_SIZE,
             self.BOARD_HEIGHT * self.BLOCK_SIZE,
-            count=30
+            count=35
         )
+
+        # CRT扫描线效果
+        self.scanline_effect = ScanlineEffect(
+            self.BOARD_WIDTH * self.BLOCK_SIZE,
+            self.BOARD_HEIGHT * self.BLOCK_SIZE
+        )
+
+        # 故障效果
+        self.glitch_effect = GlitchEffect()
+
+        # 特效计时器
         self.particle_timer = QTimer(self)
-        self.particle_timer.timeout.connect(self._update_particles)
-        self.particle_timer.start(50)
+        self.particle_timer.timeout.connect(self._update_effects)
+        self.particle_timer.start(33)  # ~30fps for effects
 
         # 消行特效
         self.clearing_lines = []
@@ -410,7 +493,11 @@ class Board(QFrame):
 
         # 屏幕震动效果
         self.shake_offset = 0
-        self.shake_decay = 0.9
+        self.shake_decay = 0.85
+
+        # 霓虹边框动画
+        self.border_hue = 0
+        self.border_pulse = 0
 
         # 回调函数（用于更新UI）
         self.on_hold_changed = None
@@ -418,11 +505,20 @@ class Board(QFrame):
 
         self.init_game()
 
-    def _update_particles(self):
-        """更新粒子动画"""
+    def _update_effects(self):
+        """更新所有视觉效果"""
         if not self.paused and not self.game_over:
             self.particle_system.update()
-            self.update()
+            self.scanline_effect.update()
+            self.border_pulse += 0.1
+            self.border_hue = (self.border_hue + 1) % 360
+
+            # 随机触发故障效果
+            if random.random() > 0.995:
+                self.glitch_effect.trigger()
+            self.glitch_effect.update()
+
+        self.update()
 
     def init_game(self):
         """初始化游戏"""
@@ -658,27 +754,28 @@ class Board(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
+        # 应用故障效果偏移
+        glitch_x = self.glitch_effect.glitch_offset_x
+        glitch_y = self.glitch_effect.glitch_offset_y
+
         # 应用震动偏移
         shake_x = random.randint(-int(self.shake_offset), int(self.shake_offset)) if self.shake_offset > 0 else 0
         shake_y = random.randint(-int(self.shake_offset), int(self.shake_offset)) if self.shake_offset > 0 else 0
-        painter.translate(shake_x, shake_y)
+
+        total_offset_x = shake_x + glitch_x
+        total_offset_y = shake_y + glitch_y
+
+        painter.translate(total_offset_x, total_offset_y)
 
         # 衰减震动
         if self.shake_offset > 0:
             self.shake_offset *= self.shake_decay
 
-        # 渐变背景
-        gradient = QLinearGradient(0, 0, 0, self.height())
-        gradient.setColorAt(0, QColor(10, 10, 30))
-        gradient.setColorAt(0.5, QColor(15, 15, 40))
-        gradient.setColorAt(1, QColor(20, 20, 50))
-        painter.fillRect(self.rect(), gradient)
+        # 纯色深蓝黑背景
+        painter.fillRect(self.rect(), DARKER_BG)
 
-        # 绘制粒子背景
-        self.particle_system.draw(painter)
-
-        # 背景网格 - 更柔和的线条
-        painter.setPen(QPen(QColor(30, 30, 50, 100), 1))
+        # 背景网格 - 简单线条
+        painter.setPen(QPen(GRID_COLOR, 1))
         for i in range(self.BOARD_WIDTH + 1):
             x = i * self.BLOCK_SIZE
             painter.drawLine(x, 0, x, self.BOARD_HEIGHT * self.BLOCK_SIZE)
@@ -686,29 +783,23 @@ class Board(QFrame):
             y = i * self.BLOCK_SIZE
             painter.drawLine(0, y, self.BOARD_WIDTH * self.BLOCK_SIZE, y)
 
-        # 发光边框
-        glow_pen = QPen(QColor(100, 100, 200, 150), 4)
-        painter.setPen(glow_pen)
+        # 简单边框
+        painter.setPen(QPen(NEON_BLUE, 1))
         painter.drawRect(1, 1, self.width() - 3, self.height() - 3)
-
-        # 内边框
-        inner_pen = QPen(QColor(60, 60, 100), 2)
-        painter.setPen(inner_pen)
-        painter.drawRect(2, 2, self.width() - 5, self.height() - 5)
 
         # 已锁定的方块
         for row in range(self.BOARD_HEIGHT):
             for col in range(self.BOARD_WIDTH):
                 if self.board[row][col]:
                     if row in self.clearing_lines:
-                        # 增强的消行特效
-                        progress = self.clear_effect_frame / 10.0
-                        hue = (self.clear_effect_frame * 50 + col * 40) % 360
+                        # 增强的消行特效 - 霓虹爆炸效果
+                        progress = self.clear_effect_frame / 12.0
+                        # 霓虹色循环
+                        hue = (self.clear_effect_frame * 60 + col * 50) % 360
                         flash_color = QColor.fromHsv(hue, 255, 255)
-                        # 白色闪光
                         flash_alpha = int(255 * (1 - progress))
                         white_flash = QColor(255, 255, 255, flash_alpha)
-                        self._draw_block(painter, col, row, {'main': flash_color, 'light': white_flash, 'dark': flash_color.darker(120)}, flash=True, flash_progress=progress)
+                        self._draw_block(painter, col, row, {'main': flash_color, 'light': white_flash, 'dark': flash_color.darker(120), 'glow': flash_color}, flash=True, flash_progress=progress)
                     else:
                         color_scheme = SHAPE_COLOR_SCHEMES[self.board[row][col] - 1]
                         self._draw_block(painter, col, row, color_scheme)
@@ -750,178 +841,155 @@ class Board(QFrame):
                         if y >= 0:
                             self._draw_block(painter, x, y, color_scheme)
 
+        # CRT扫描线效果
+        self.scanline_effect.draw(painter)
+
         # 游戏结束
         if self.game_over:
-            # 半透明黑色覆盖
-            painter.fillRect(self.rect(), QColor(0, 0, 0, 220))
+            # 半透明深蓝黑覆盖
+            painter.fillRect(self.rect(), QColor(0, 5, 15, 240))
 
-            # 发光的 GAME OVER 文字
-            glow_color = QColor(255, 60, 60)
-            painter.setPen(glow_color)
-            painter.setFont(QFont("Microsoft YaHei", 32, QFont.Weight.Bold))
+            # 霓虹发光的 GAME OVER 文字
+            painter.setFont(QFont("Microsoft YaHei", 28, QFont.Weight.Bold))
 
-            # 绘制发光效果
-            for offset in range(3, 0, -1):
-                glow = QColor(255, 60, 60, 50 // offset)
+            # 多层霓虹发光效果 - 蓝色调
+            glow_colors = [NEON_CYAN, NEON_BLUE, QColor(80, 120, 180)]
+            for i, glow_color in enumerate(glow_colors):
+                alpha = 80 - i * 25
+                glow = QColor(glow_color.red(), glow_color.green(), glow_color.blue(), alpha)
                 painter.setPen(glow)
+                offset = (3 - i) * 2
                 painter.drawText(QRect(-offset, self.height() // 2 - 70 + offset, self.width(), 50),
                                Qt.AlignmentFlag.AlignCenter, "GAME OVER")
 
-            painter.setPen(QColor(255, 80, 80))
+            # 主文字 - 霓虹红
+            painter.setPen(NEON_RED)
             painter.drawText(QRect(0, self.height() // 2 - 70, self.width(), 50),
                            Qt.AlignmentFlag.AlignCenter, "GAME OVER")
 
-            painter.setPen(QColor(255, 255, 255))
-            painter.setFont(QFont("Microsoft YaHei", 18))
+            # 分数 - 霓虹青色
+            painter.setPen(NEON_CYAN)
+            painter.setFont(QFont("Microsoft YaHei", 16))
             painter.drawText(QRect(0, self.height() // 2 - 20, self.width(), 30),
                            Qt.AlignmentFlag.AlignCenter, f"最终得分: {self.score}")
 
-            painter.setFont(QFont("Microsoft YaHei", 13))
-            painter.setPen(QColor(200, 200, 200))
+            # 统计信息 - 霓虹青色
+            painter.setFont(QFont("Microsoft YaHei", 12))
+            painter.setPen(NEON_CYAN)
             painter.drawText(QRect(0, self.height() // 2 + 15, self.width(), 30),
                            Qt.AlignmentFlag.AlignCenter, f"等级: {self.level}  |  消除: {self.lines_removed} 行")
 
-            # 闪烁的重新开始提示
-            blink_alpha = int(128 + 127 * math.sin(self.clear_effect_frame * 0.3)) if hasattr(self, 'clear_effect_frame') else 200
-            painter.setPen(QColor(0, 255, 200, blink_alpha))
-            painter.setFont(QFont("Microsoft YaHei", 12))
+            # 闪烁的重新开始提示 - 霓虹绿
+            blink_alpha = int(150 + 105 * math.sin(self.border_pulse * 2))
+            painter.setPen(QColor(NEON_GREEN.red(), NEON_GREEN.green(), NEON_GREEN.blue(), blink_alpha))
+            painter.setFont(QFont("Microsoft YaHei", 11))
             painter.drawText(QRect(0, self.height() // 2 + 55, self.width(), 30),
-                           Qt.AlignmentFlag.AlignCenter, "按 R 键重新开始")
+                           Qt.AlignmentFlag.AlignCenter, "[ 按 R 键重新开始 ]")
 
         # 暂停
         if self.paused and not self.game_over:
-            painter.fillRect(self.rect(), QColor(0, 0, 0, 200))
+            painter.fillRect(self.rect(), QColor(0, 5, 20, 220))
 
-            # 发光暂停文字
-            painter.setPen(QColor(100, 200, 255))
-            painter.setFont(QFont("Microsoft YaHei", 24, QFont.Weight.Bold))
-            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "游 戏 暂 停\n\n按 P 继续")
+            # 霓虹发光暂停文字
+            painter.setFont(QFont("Microsoft YaHei", 22, QFont.Weight.Bold))
+
+            # 发光效果
+            for i in range(3, 0, -1):
+                glow = QColor(NEON_CYAN.red(), NEON_CYAN.green(), NEON_CYAN.blue(), 60 // i)
+                painter.setPen(glow)
+                painter.drawText(QRect(-i, i, self.width(), self.height()),
+                               Qt.AlignmentFlag.AlignCenter, "游 戏 暂 停\n\n[ 按 P 继续 ]")
+
+            painter.setPen(NEON_CYAN)
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, "游 戏 暂 停\n\n[ 按 P 继续 ]")
 
     def _draw_glow(self, painter, x, y, color_scheme):
-        """绘制方块发光效果"""
-        rect_x = x * self.BLOCK_SIZE + 1
-        rect_y = y * self.BLOCK_SIZE + 1
-        size = self.BLOCK_SIZE - 2
-
-        # 外发光
-        glow_color = QColor(color_scheme['main'])
-        glow_color.setAlpha(60)
-
-        # 绘制多层发光
-        for i in range(3, 0, -1):
-            glow = QColor(color_scheme['main'])
-            glow.setAlpha(30 // i)
-            painter.setBrush(QBrush(glow))
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.drawRoundedRect(
-                QRectF(rect_x - i * 2, rect_y - i * 2, size + i * 4, size + i * 4),
-                4, 4
-            )
+        """绘制发光效果 - 简化版"""
+        pass  # 不再使用发光效果
 
     def _draw_block(self, painter, x, y, color_scheme, flash=False, flash_progress=0):
-        """绘制增强的3D方块"""
+        """绘制方块 - 简化版"""
         rect_x = x * self.BLOCK_SIZE + 1
         rect_y = y * self.BLOCK_SIZE + 1
         size = self.BLOCK_SIZE - 2
 
         if flash:
-            # 增强的消行闪光效果
+            # 简单闪光效果
             alpha = int(255 * (1 - flash_progress))
             flash_color = QColor(color_scheme['main'])
             flash_color.setAlpha(alpha)
-
-            # 白色闪光叠加
-            white_overlay = QColor(255, 255, 255, int(200 * (1 - flash_progress)))
-
             painter.fillRect(rect_x, rect_y, size, size, flash_color)
-            painter.fillRect(rect_x, rect_y, size, size, white_overlay)
-
-            # 发光边框
-            painter.setPen(QPen(QColor(255, 255, 255, alpha), 3))
+            painter.setPen(QPen(QColor(255, 255, 255, alpha), 1))
             painter.drawRect(rect_x, rect_y, size - 1, size - 1)
             return
 
-        # 创建圆角矩形路径
-        path = QPainterPath()
-        radius = 4
-        path.addRoundedRect(QRectF(rect_x, rect_y, size, size), radius, radius)
-
-        # 渐变填充 - 3D效果
-        gradient = QLinearGradient(rect_x, rect_y, rect_x, rect_y + size)
-        gradient.setColorAt(0, color_scheme['light'])
-        gradient.setColorAt(0.3, color_scheme['main'])
-        gradient.setColorAt(1, color_scheme['dark'])
-
-        painter.fillPath(path, QBrush(gradient))
-
-        # 高光效果
-        highlight = QLinearGradient(rect_x, rect_y, rect_x, rect_y + size * 0.5)
-        highlight.setColorAt(0, QColor(255, 255, 255, 80))
-        highlight.setColorAt(1, QColor(255, 255, 255, 0))
-
-        highlight_path = QPainterPath()
-        highlight_path.addRoundedRect(QRectF(rect_x + 2, rect_y + 2, size - 4, size * 0.4), radius - 1, radius - 1)
-        painter.fillPath(highlight_path, QBrush(highlight))
-
-        # 内部光泽点
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QBrush(QColor(255, 255, 255, 100)))
-        painter.drawEllipse(QPointF(rect_x + 6, rect_y + 6), 3, 2)
-
-        # 边框
-        painter.setPen(QPen(color_scheme['dark'].darker(120), 1))
-        painter.drawPath(path)
+        # 简单纯色方块
+        painter.fillRect(rect_x, rect_y, size, size, color_scheme['main'])
+        painter.setPen(QPen(color_scheme['light'], 1))
+        painter.drawRect(rect_x, rect_y, size - 1, size - 1)
 
     def _draw_ghost(self, painter, x, y, color_scheme):
-        """绘制增强的投影效果"""
+        """绘制霓虹投影效果"""
         rect_x = x * self.BLOCK_SIZE + 1
         rect_y = y * self.BLOCK_SIZE + 1
         size = self.BLOCK_SIZE - 2
 
         # 创建圆角矩形
         path = QPainterPath()
-        radius = 4
+        radius = 5
         path.addRoundedRect(QRectF(rect_x, rect_y, size, size), radius, radius)
 
         # 半透明填充
         ghost_color = QColor(color_scheme['main'])
-        ghost_color.setAlpha(30)
+        ghost_color.setAlpha(25)
         painter.fillPath(path, QBrush(ghost_color))
 
-        # 发光边框
+        # 霓虹虚线边框
         glow_pen = QColor(color_scheme['main'])
-        glow_pen.setAlpha(100)
+        glow_pen.setAlpha(80)
         painter.setPen(QPen(glow_pen, 2, Qt.PenStyle.DashLine))
         painter.drawPath(path)
 
 
 class TetrisGame(QMainWindow):
-    """主窗口"""
+    """主窗口 - 赛博朋克风格"""
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("🎮 俄罗斯方块 - Tetris")
-        self.setFixedSize(620, 720)
+        self.setWindowTitle("TETRIS // 俄罗斯方块")
+        self.setFixedSize(640, 720)
+
+        # 纯色深色背景
+        self.setStyleSheet("""
+            QMainWindow {
+                background: #080c14;
+            }
+        """)
 
         self.sound_manager = SoundManager()
 
         main_widget = QWidget()
         self.setCentralWidget(main_widget)
         layout = QHBoxLayout(main_widget)
-        layout.setContentsMargins(10, 10, 10, 10)
-        layout.setSpacing(10)
+        layout.setContentsMargins(15, 10, 15, 10)
+        layout.setSpacing(15)
 
         # ===== 左侧：Hold 区域 =====
         left_panel = QWidget()
         left_panel.setFixedWidth(100)
         left_layout = QVBoxLayout(left_panel)
-        left_layout.setSpacing(5)
+        left_layout.setSpacing(8)
 
+        # HOLD 标题
         hold_title = QLabel("HOLD")
         hold_title.setStyleSheet("""
-            color: #88ccff;
-            font-size: 13px;
-            font-weight: bold;
-            padding: 5px;
+            QLabel {
+                color: #4488aa;
+                font-size: 14px;
+                font-weight: bold;
+                padding: 5px;
+                text-transform: uppercase;
+                letter-spacing: 2px;
+            }
         """)
         hold_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         left_layout.addWidget(hold_title)
@@ -932,8 +1000,14 @@ class TetrisGame(QMainWindow):
         left_layout.addStretch()
 
         # Hold 操作提示
-        hold_hint = QLabel("按 C 或 Shift")
-        hold_hint.setStyleSheet("color: #556677; font-size: 10px;")
+        hold_hint = QLabel("[ C / Shift ]")
+        hold_hint.setStyleSheet("""
+            QLabel {
+                color: #445566;
+                font-size: 10px;
+                padding: 3px;
+            }
+        """)
         hold_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         left_layout.addWidget(hold_hint)
 
@@ -952,48 +1026,53 @@ class TetrisGame(QMainWindow):
 
         # ===== 右侧：信息面板 =====
         right_panel = QWidget()
-        right_panel.setFixedWidth(150)
+        right_panel.setFixedWidth(155)
         right_layout = QVBoxLayout(right_panel)
-        right_layout.setSpacing(8)
+        right_layout.setSpacing(10)
 
-        # 标题 - 发光效果
-        title = QLabel("俄罗斯方块")
+        # 标题 - 简单样式
+        title = QLabel("TETRIS")
         title.setStyleSheet("""
-            color: #ff6b6b;
-            font-size: 20px;
-            font-weight: bold;
-            padding: 5px;
+            QLabel {
+                color: #4488aa;
+                font-size: 24px;
+                font-weight: bold;
+                padding: 8px;
+                letter-spacing: 4px;
+            }
         """)
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         right_layout.addWidget(title)
 
-        # 分数信息 - 增强样式
+        # 分数信息 - 简单卡片
         info_frame = QFrame()
         info_frame.setStyleSheet("""
             QFrame {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 #1a1a3a, stop:1 #0f0f25);
-                border: 2px solid #3a3a6a;
+                background: #0a0e18;
+                border: 1px solid #1a2a3a;
                 border-radius: 8px;
             }
         """)
         info_layout = QVBoxLayout(info_frame)
-        info_layout.setSpacing(6)
-        info_layout.setContentsMargins(10, 8, 10, 8)
+        info_layout.setSpacing(8)
+        info_layout.setContentsMargins(12, 10, 12, 10)
 
-        self._add_info_row(info_layout, "分数", "score_value", "#00fff5", "26px")
-        self._add_info_row(info_layout, "等级", "level_value", "#ffd700", "26px")
-        self._add_info_row(info_layout, "消行", "lines_value", "#ff6b9d", "26px")
+        self._add_info_row(info_layout, "SCORE", "score_value", "#4488aa", "28px")
+        self._add_info_row(info_layout, "LEVEL", "level_value", "#88aa44", "28px")
+        self._add_info_row(info_layout, "LINES", "lines_value", "#44aa88", "28px")
 
         right_layout.addWidget(info_frame)
 
-        # NEXT 预览（3个）
+        # NEXT 预览标题
         next_title = QLabel("NEXT")
         next_title.setStyleSheet("""
-            color: #88ccff;
-            font-size: 13px;
-            font-weight: bold;
-            padding: 5px;
+            QLabel {
+                color: #4488aa;
+                font-size: 14px;
+                font-weight: bold;
+                padding: 5px;
+                letter-spacing: 2px;
+            }
         """)
         right_layout.addWidget(next_title)
 
@@ -1005,28 +1084,38 @@ class TetrisGame(QMainWindow):
 
         right_layout.addStretch()
 
-        # 控制说明
+        # 控制说明 - 赛博朋克风格
         controls = QLabel(
-            "← → 移动\n"
-            "↑ 旋转\n"
-            "↓ 加速\n"
-            "空格 硬降\n"
-            "C/Shift 暂存\n"
-            "P 暂停\n"
-            "R 重开\n"
-            "M 静音"
+            "[ ← → ] 移动\n"
+            "[  ↑  ] 旋转\n"
+            "[  ↓  ] 软降\n"
+            "[SPACE] 硬降\n"
+            "[  C  ] 暂存\n"
+            "[  P  ] 暂停\n"
+            "[  R  ] 重开\n"
+            "[  M  ] 静音"
         )
         controls.setStyleSheet("""
-            color: #667788;
-            font-size: 11px;
-            line-height: 1.5;
-            padding: 5px;
+            QLabel {
+                color: #445566;
+                font-size: 10px;
+                line-height: 1.6;
+                padding: 5px;
+                font-family: monospace;
+            }
         """)
         right_layout.addWidget(controls)
 
         # 音效状态
-        self.sound_status = QLabel("🔊 音效")
-        self.sound_status.setStyleSheet("color: #5588aa; font-size: 11px;")
+        self.sound_status = QLabel("[ SOUND: ON ]")
+        self.sound_status.setStyleSheet("""
+            QLabel {
+                color: #44aa66;
+                font-size: 10px;
+                font-family: monospace;
+                padding: 3px;
+            }
+        """)
         self.sound_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
         right_layout.addWidget(self.sound_status)
 
@@ -1039,14 +1128,23 @@ class TetrisGame(QMainWindow):
 
     def _add_info_row(self, layout, label_text, attr_name, color, font_size):
         label = QLabel(label_text)
-        label.setStyleSheet("color: #888899; font-size: 12px;")
+        label.setStyleSheet("""
+            QLabel {
+                color: #445566;
+                font-size: 11px;
+                letter-spacing: 1px;
+            }
+        """)
         layout.addWidget(label)
 
         value = QLabel("0")
         value.setStyleSheet(f"""
-            color: {color};
-            font-size: {font_size};
-            font-weight: bold;
+            QLabel {{
+                color: {color};
+                font-size: {font_size};
+                font-weight: bold;
+                font-family: monospace;
+            }}
         """)
         layout.addWidget(value)
 
@@ -1081,7 +1179,22 @@ class TetrisGame(QMainWindow):
             self.update_info()
         elif key == Qt.Key.Key_M:
             self.sound_manager.enabled = not self.sound_manager.enabled
-            self.sound_status.setText("🔊 音效" if self.sound_manager.enabled else "🔇 静音")
+            self.sound_status.setText("[ SOUND: ON ]" if self.sound_manager.enabled else "[ SOUND: OFF ]")
+            self.sound_status.setStyleSheet("""
+                QLabel {
+                    color: #44aa66;
+                    font-size: 10px;
+                    font-family: monospace;
+                    padding: 3px;
+                }
+            """ if self.sound_manager.enabled else """
+                QLabel {
+                    color: #aa6644;
+                    font-size: 10px;
+                    font-family: monospace;
+                    padding: 3px;
+                }
+            """)
         elif not self.board.game_over and not self.board.paused:
             if key == Qt.Key.Key_Left:
                 self.board.move_left()
